@@ -6,16 +6,16 @@
 <link rel="icon" href="data:,">
 <title>ROT — Every letter rots. Use it before it dies.</title>
 <link rel="stylesheet" href="src/style.css">
-<script src="src/config.js" defer></script>
-<script src="src/words3.js" defer></script>
-<script src="src/words5.js" defer></script>
-<script src="src/words67.js" defer></script>
-<script src="src/words.js" defer></script>
-<script src="src/rot.js" defer></script>
-<script src="src/render.js" defer></script>
-<script src="src/input.js" defer></script>
-<script src="src/main.js" defer></script>
-<script src="src/shots.js" defer></script>
+<script defer src="src/config.js"></script>
+<script defer src="src/words3.js"></script>
+<script defer src="src/words5.js"></script>
+<script defer src="src/words67.js"></script>
+<script defer src="src/words.js"></script>
+<script defer src="src/rot.js"></script>
+<script defer src="src/render.js"></script>
+<script defer src="src/input.js"></script>
+<script defer src="src/main.js"></script>
+<script defer src="src/shots.js"></script>
 </head>
 <body>
 <div id="app">
@@ -28,35 +28,100 @@
       <span class="tile rot3"><span class="tile-letter">T</span><span class="rot-badge">3</span></span>
       <span class="tile rot1"><span class="tile-letter">E</span><span class="rot-badge">1</span></span>
     </div>
-    <p class="demo-caption">Each letter rots — the number is its turns left.</p>
-    <p class="best-line">Best score: <span id="cover-best">0</span></p>
-    <button id="btn-start" class="btn big">START</button>
-    <button id="btn-cover-help" class="btn ghost">HOW TO PLAY</button>
+    <p class="demo-caption">Each letter rots &mdash; the number is its turns left.</p>
+    <p class="best-line">Best score: 0</p>
+    <button type="button" id="btn-start" class="btn big">START</button>
+    <button type="button" id="btn-cover-help" class="btn ghost">HOW TO PLAY</button>
   </div>
-  <div id="hud">
-    <div class="hud-row"><span class="hud-label">SCORE</span><span id="hud-score">0</span></div>
-    <div class="hud-row"><span class="hud-label">LEVEL</span><span id="hud-level">1/5</span></div>
-    <div class="hud-row"><span class="hud-label">TARGET</span><span id="hud-target">120</span></div>
-    <div id="target-bar"><div id="target-fill"></div></div>
-    <div class="hud-row"><span class="hud-label">TURNS</span><span id="hud-turns"></span></div>
-    <div class="hud-row"><span class="hud-label">STREAK</span><span id="hud-streak">0</span></div>
-    <div class="hud-row"><span class="hud-label">COMPOST</span><span id="compost-meter"></span></div>
+  <div id="howto-overlay" style="display:none">
+    <div id="howto-panel">
+      <h2>HOW TO PLAY</h2>
+      <ul>
+        <li>Every letter has a rot timer. Each turn it ages, and at 0 it rots away forever.</li>
+        <li>Build a word of 3&ndash;7 letters from your hand &mdash; click tiles or type, Enter to submit &mdash; or PASS. A dying letter (rot 1 or less) in your word scores +5 each. Stuck with no word? The hand reshuffles itself &mdash; free.</li>
+        <li>Rotted letters feed compost. At 5 compost, the next fresh tile is a WILDCARD (?) that counts as any letter.</li>
+        <li>5 levels, 10 turns each &mdash; reach the target to advance. Once per run, FINAL CALL doubles the round&rsquo;s points &mdash; or ends the round at 0 if the word fails.</li>
+      </ul>
+      <button type="button" id="btn-help-close" class="btn">CLOSE</button>
+    </div>
   </div>
-  <div id="hand"></div>
-  <div id="word-bar"></div>
-  <div id="feedback-line"></div>
-  <div id="message-line"></div>
-  <div id="keyboard"></div>
-  <div class="actions">
-    <button id="btn-submit" class="btn">SUBMIT</button>
-    <button id="btn-pass" class="btn">PASS</button>
-    <button id="btn-finalcall" class="btn" hidden>FINAL CALL</button>
-    <button id="btn-next" class="btn" hidden>NEXT LEVEL</button>
-    <button id="btn-again" class="btn" hidden>PLAY AGAIN</button>
+  <div id="play-screen">
+    <div id="hud">
+      <div class="hud-cell"><span class="hud-label">SCORE</span><span id="hud-score">0</span></div>
+      <div class="hud-cell"><span class="hud-label">LEVEL</span><span id="hud-level">1/5</span></div>
+      <div class="hud-cell wide"><span class="hud-label">TARGET</span><span id="hud-target">0/120</span>
+        <div id="target-bar"><div id="target-fill" style="width:0%"></div></div></div>
+      <div class="hud-cell"><span class="hud-label">TURNS</span><div id="hud-turns"></div></div>
+      <div class="hud-cell"><span class="hud-label">STREAK</span><span id="hud-streak">x0</span></div>
+      <div class="hud-cell"><span class="hud-label">COMPOST</span><div id="compost-meter"></div></div>
+    </div>
+    <p id="howto-hint">Click tiles or type to build your word &mdash; form 3&ndash;7 letters before they rot away</p>
+    <div id="hand"></div>
+    <p id="rot-legend">Number = turns left before the tile rots. Red = dies next turn.
+      <button type="button" id="btn-help" title="How to play">?</button></p>
+    <div id="word-bar">
+      <span class="word-slot"></span><span class="word-slot"></span><span class="word-slot"></span>
+      <span class="word-slot"></span><span class="word-slot"></span><span class="word-slot"></span>
+      <span class="word-slot"></span>
+    </div>
+    <div id="last-word-line"></div>
+    <div id="feedback-line"></div>
+    <div id="message-line"></div>
+    <div id="keyboard">
+      <div class="kb-row">
+        <button type="button" class="key" data-key="q">Q</button>
+        <button type="button" class="key" data-key="w">W</button>
+        <button type="button" class="key" data-key="e">E</button>
+        <button type="button" class="key" data-key="r">R</button>
+        <button type="button" class="key" data-key="t">T</button>
+        <button type="button" class="key" data-key="y">Y</button>
+        <button type="button" class="key" data-key="u">U</button>
+        <button type="button" class="key" data-key="i">I</button>
+        <button type="button" class="key" data-key="o">O</button>
+        <button type="button" class="key" data-key="p">P</button>
+      </div>
+      <div class="kb-row">
+        <button type="button" class="key" data-key="a">A</button>
+        <button type="button" class="key" data-key="s">S</button>
+        <button type="button" class="key" data-key="d">D</button>
+        <button type="button" class="key" data-key="f">F</button>
+        <button type="button" class="key" data-key="g">G</button>
+        <button type="button" class="key" data-key="h">H</button>
+        <button type="button" class="key" data-key="j">J</button>
+        <button type="button" class="key" data-key="k">K</button>
+        <button type="button" class="key" data-key="l">L</button>
+      </div>
+      <div class="kb-row">
+        <button type="button" class="key" data-key="z">Z</button>
+        <button type="button" class="key" data-key="x">X</button>
+        <button type="button" class="key" data-key="c">C</button>
+        <button type="button" class="key" data-key="v">V</button>
+        <button type="button" class="key" data-key="b">B</button>
+        <button type="button" class="key" data-key="n">N</button>
+        <button type="button" class="key" data-key="m">M</button>
+        <button type="button" class="key wide" data-key="BACK">BACK</button>
+        <button type="button" class="key wide" data-key="ENTER">ENTER</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-submit" class="btn btn-primary">SUBMIT</button>
+      <button type="button" id="btn-pass" class="btn">PASS</button>
+      <button type="button" id="btn-finalcall" class="btn">FINAL CALL</button>
+      <button type="button" id="btn-next" class="btn btn-primary" hidden>NEXT LEVEL</button>
+      <button type="button" id="btn-again" class="btn btn-primary" hidden>PLAY AGAIN</button>
+    </div>
   </div>
   <div id="end-screen" hidden>
     <h2 id="end-title">GAME OVER</h2>
-    <p>Final score: <span id="final-score">0</span></p>
+    <p class="end-sub">Out of turns - the garden rotted.</p>
+    <p class="end-line">Final score: <span id="final-score">0</span></p>
+    <p class="end-line">Levels cleared: 0/5</p>
+    <p class="end-line">Best score: 0</p>
+    <div class="run-summary">
+      <p class="end-line">Letters rotted: 0</p>
+      <p class="end-line">Best streak: x0</p>
+    </div>
+    <button type="button" id="btn-again" class="btn btn-primary">PLAY AGAIN</button>
   </div>
 </div>
 </body>

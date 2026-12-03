@@ -1,190 +1,243 @@
-// ROT - render(): re-renders #app from Game (see wordgame-CONTRACT.md).
-// Colours: bg #12100c, panel #1e1a14, text #f0e6d2, green #7fb069,
-// amber #e0a458, red #d64545, wild purple #9b7ede, muted #a89f8d.
-// Every screen also carries hidden stubs for the ids of the other screens,
-// so all CONTRACT ids exist in the DOM at all times.
+// render.js — ROT: re-renders #app from Game after every state change.
+// Plain script, no framework. Called by main.js / input.js after each mutation.
+'use strict';
 
-let lastShakeSeen = 0;
+var lastShakeSeen = 0;
 
 function esc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function hiddenStubs(ids) {
-  let h = '<div hidden aria-hidden="true">';
-  const seen = {};
-  for (let i = 0; i < ids.length; i++) {
-    if (seen[ids[i]]) continue;
-    seen[ids[i]] = true;
-    h += '<span id="' + ids[i] + '"></span>';
+function levelTarget(level) {
+  if (typeof CONFIG !== 'undefined' && CONFIG.levelTargets) {
+    return CONFIG.levelTargets[level] || 0;
   }
-  return h + '</div>';
-}
-
-const PLAY_IDS = ['hud-score', 'hud-level', 'hud-target', 'target-bar', 'hud-turns', 'hud-streak', 'compost-meter', 'hand', 'word-bar', 'feedback-line', 'message-line', 'keyboard', 'btn-submit', 'btn-pass', 'btn-finalcall'];
-
-function tileClass(t) {
-  const cls = ['tile', 'rot' + Math.max(0, Math.min(3, t.rot))];
-  if (Game.usedTileIds.indexOf(t.id) !== -1) cls.push('used');
-  if (t.letter === '?') cls.push('wild');
-  if (t.justRotted || t.rot <= 0) cls.push('rotted');
-  return cls.join(' ');
+  return 0;
 }
 
 function tileHtml(t) {
-  const badge = t.letter === '?' ? 'WILD' : String(Math.max(0, t.rot));
-  const letter = t.letter === '?' ? '?' : t.letter;
-  return '<button class="' + tileClass(t) + '" data-id="' + t.id + '" type="button">' +
-    '<span class="tile-letter">' + esc(letter) + '</span>' +
-    '<span class="rot-badge">' + esc(badge) + '</span></button>';
+  var used = Game.usedTileIds && Game.usedTileIds.indexOf(t.id) !== -1;
+  var wild = t.letter === '?';
+  var rotted = t.justRotted || t.rot <= 0;
+  var cls = 'tile rot' + Math.max(0, Math.min(3, t.rot));
+  if (used) cls += ' used';
+  if (wild) cls += ' wild';
+  if (rotted) cls += ' rotted';
+  var badge = wild ? 'WILD' : String(Math.max(0, t.rot));
+  return '<button type="button" class="' + cls + '" data-id="' + t.id + '">' +
+    '<span class="tile-letter">' + esc(t.letter) + '</span>' +
+    '<span class="rot-badge">' + esc(badge) + '</span>' +
+    '</button>';
 }
 
-function keyboardHtml() {
-  const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-  let html = '';
-  for (let r = 0; r < rows.length; r++) {
-    html += '<div class="kb-row">';
-    for (let i = 0; i < rows[r].length; i++) {
-      const ch = rows[r][i];
-      html += '<button class="key" data-key="' + ch.toLowerCase() + '" type="button">' + ch + '</button>';
-    }
-    if (r === 2) {
-      html += '<button class="key wide" data-key="BACK" type="button">BACK</button>';
-      html += '<button class="key wide" data-key="ENTER" type="button">ENTER</button>';
-    }
-    html += '</div>';
-  }
-  return html;
-}
-
-function hudHtml() {
-  const target = CONFIG.levelTargets[Game.level];
-  const pct = Math.max(0, Math.min(100, Math.round((Game.levelScore / target) * 100)));
-  let pips = '';
-  for (let i = 0; i < CONFIG.turnsPerLevel; i++) {
-    pips += '<span class="pip' + (i < Game.turnsLeft ? ' on' : '') + '"></span>';
-  }
-  let compost = '';
-  for (let i = 0; i < CONFIG.compostMax; i++) {
-    compost += '<span class="comp-seg' + (i < Game.compost ? ' on' : '') + '"></span>';
-  }
-  return '<div id="hud">' +
-    '<div class="hud-cell"><span class="hud-label">SCORE</span><span id="hud-score">' + Game.score + '</span></div>' +
-    '<div class="hud-cell"><span class="hud-label">LEVEL</span><span id="hud-level">' + (Game.level + 1) + '/5</span></div>' +
-    '<div class="hud-cell"><span class="hud-label">TARGET</span><span id="hud-target">' + Game.levelScore + ' / ' + target + '</span></div>' +
-    '<div class="hud-cell wide"><span class="hud-label">PROGRESS</span><div id="target-bar"><div id="target-fill" style="width:' + pct + '%"></div></div></div>' +
-    '<div class="hud-cell"><span class="hud-label">TURNS</span><span id="hud-turns">' + pips + '</span></div>' +
-    '<div class="hud-cell"><span class="hud-label">STREAK</span><span id="hud-streak">x' + Game.streak + '</span></div>' +
-    '<div class="hud-cell"><span class="hud-label">COMPOST</span><span id="compost-meter">' + compost + '</span></div>' +
-    '</div>';
-}
-
-function wordBarHtml(shake) {
-  let slots = '';
-  for (let i = 0; i < CONFIG.maxWord; i++) {
-    const ch = Game.current[i] || '';
-    slots += '<span class="word-slot' + (ch ? ' filled' : '') + '">' + esc(ch) + '</span>';
-  }
-  return '<div id="word-bar"' + (shake ? ' class="shake"' : '') + '>' + slots + '</div>';
-}
-
-function howtoInnerHtml() {
-  return '<h2>HOW TO PLAY</h2>' +
-    '<p><strong>The twist:</strong> every letter has a rot timer. Each turn the letters age; a letter at 0 rots away forever.</p>' +
-    '<p><strong>Play:</strong> form a 3\u20137 letter word from your hand (click tiles or type, Enter to submit) and press SUBMIT, or PASS to skip. A dying letter (rot 1 or less) in your word saves it: +5 each. No word in your hand? It reshuffles itself \u2014 free.</p>' +
-    '<p><strong>Compost:</strong> rotted letters fill the meter. At 5 compost your next fresh tile is a WILDCARD (?) that stands for any letter.</p>' +
-    '<p><strong>Levels:</strong> 5 levels, 10 turns each \u2014 reach the target to advance. Once per run, FINAL CALL doubles the round points, or ends the round at 0 if the word fails.</p>';
+function demoTileHtml(letter, rot) {
+  return '<span class="tile rot' + rot + '"><span class="tile-letter">' + esc(letter) +
+    '</span><span class="rot-badge">' + rot + '</span></span>';
 }
 
 function demoHandHtml() {
   return '<div id="demo-hand">' +
-    '<span class="tile rot1"><span class="tile-letter">R</span><span class="rot-badge">1</span></span>' +
-    '<span class="tile rot2"><span class="tile-letter">O</span><span class="rot-badge">2</span></span>' +
-    '<span class="tile rot3"><span class="tile-letter">T</span><span class="rot-badge">3</span></span>' +
-    '<span class="tile rot1"><span class="tile-letter">E</span><span class="rot-badge">1</span></span>' +
+    demoTileHtml('R', 1) + demoTileHtml('O', 2) +
+    demoTileHtml('T', 3) + demoTileHtml('E', 1) +
     '</div>' +
-    '<p class="demo-caption">Each letter rots \u2014 the number is its turns left.</p>';
+    '<p class="demo-caption">Each letter rots &mdash; the number is its turns left.</p>';
+}
+
+function howtoInnerHtml() {
+  return '<h2>HOW TO PLAY</h2>' +
+    '<ul>' +
+    '<li>Every letter has a rot timer. Each turn it ages, and at 0 it rots away forever.</li>' +
+    '<li>Build a word of 3&ndash;7 letters from your hand &mdash; click tiles or type, Enter to submit &mdash; or PASS. A dying letter (rot 1 or less) in your word scores +5 each. Stuck with no word? The hand reshuffles itself &mdash; free.</li>' +
+    '<li>Rotted letters feed compost. At 5 compost, the next fresh tile is a WILDCARD (?) that counts as any letter.</li>' +
+    '<li>5 levels, 10 turns each &mdash; reach the target to advance. Once per run, FINAL CALL doubles the round&rsquo;s points &mdash; or ends the round at 0 if the word fails.</li>' +
+    '</ul>' +
+    '<button type="button" id="btn-help-close" class="btn">CLOSE</button>';
+}
+
+function howtoOverlayHtml() {
+  if (!Game.showHowto) return '';
+  return '<div id="howto-overlay">' +
+    '<div id="howto-panel">' + howtoInnerHtml() + '</div></div>';
+}
+
+// Hidden stubs for the IDs of other screens, so every CONTRACT id is in the
+// DOM at all times. `present` lists the ids already rendered visibly.
+function hiddenStubs(present) {
+  var all = [
+    ['hud-score', 'span'], ['hud-level', 'span'], ['hud-target', 'span'],
+    ['target-bar', 'div'], ['hud-turns', 'div'], ['hud-streak', 'span'],
+    ['compost-meter', 'div'], ['hand', 'div'], ['word-bar', 'div'],
+    ['feedback-line', 'div'], ['message-line', 'div'], ['keyboard', 'div'],
+    ['btn-start', 'button'], ['btn-submit', 'button'], ['btn-pass', 'button'],
+    ['btn-finalcall', 'button'], ['btn-next', 'button'], ['btn-again', 'button'],
+    ['btn-help', 'button'], ['btn-cover-help', 'button'], ['howto-panel', 'div'],
+    ['cover-screen', 'div'], ['end-screen', 'div'],
+    ['final-score', 'span'], ['end-title', 'h2']
+  ];
+  var out = '';
+  for (var i = 0; i < all.length; i++) {
+    if (present.indexOf(all[i][0]) !== -1) continue;
+    var tag = all[i][1];
+    if (tag === 'button') {
+      out += '<button type="button" id="' + all[i][0] + '" hidden></button>';
+    } else if (tag === 'h2') {
+      out += '<h2 id="' + all[i][0] + '" hidden></h2>';
+    } else {
+      out += '<' + tag + ' id="' + all[i][0] + '" hidden></' + tag + '>';
+    }
+  }
+  if (!out) return '';
+  return '<div class="hidden-stubs" hidden aria-hidden="true">' + out + '</div>';
+}
+
+function hudHtml() {
+  var target = levelTarget(Game.level);
+  var pct = target > 0 ? Math.min(100, Math.round((Game.levelScore / target) * 100)) : 0;
+  var turns = typeof CONFIG !== 'undefined' ? CONFIG.turnsPerLevel : 10;
+  var pips = '';
+  for (var i = 0; i < turns; i++) {
+    pips += '<span class="pip' + (i < Game.turnsLeft ? ' on' : '') + '"></span>';
+  }
+  var segs = '';
+  var max = typeof CONFIG !== 'undefined' ? CONFIG.compostMax : 5;
+  for (var j = 0; j < max; j++) {
+    segs += '<span class="comp-seg' + (j < Game.compost ? ' on' : '') + '"></span>';
+  }
+  return '<div id="hud">' +
+    '<div class="hud-cell"><span class="hud-label">SCORE</span>' +
+    '<span id="hud-score">' + Game.score + '</span></div>' +
+    '<div class="hud-cell"><span class="hud-label">LEVEL</span>' +
+    '<span id="hud-level">' + (Game.level + 1) + '/5</span></div>' +
+    '<div class="hud-cell wide"><span class="hud-label">TARGET</span>' +
+    '<span id="hud-target">' + Game.levelScore + '/' + target + '</span>' +
+    '<div id="target-bar"><div id="target-fill" style="width:' + pct + '%"></div></div></div>' +
+    '<div class="hud-cell"><span class="hud-label">TURNS</span>' +
+    '<div id="hud-turns">' + pips + '</div></div>' +
+    '<div class="hud-cell"><span class="hud-label">STREAK</span>' +
+    '<span id="hud-streak">x' + Game.streak + '</span></div>' +
+    '<div class="hud-cell"><span class="hud-label">COMPOST</span>' +
+    '<div id="compost-meter">' + segs + '</div></div>' +
+    '</div>';
+}
+
+function keyboardHtml() {
+  var rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  var out = '<div id="keyboard">';
+  for (var r = 0; r < rows.length; r++) {
+    out += '<div class="kb-row">';
+    for (var i = 0; i < rows[r].length; i++) {
+      var ch = rows[r][i];
+      out += '<button type="button" class="key" data-key="' + ch.toLowerCase() + '">' + ch + '</button>';
+    }
+    if (r === 2) out += '<button type="button" class="key wide" data-key="BACK">BACK</button>';
+    if (r === 2) out += '<button type="button" class="key wide" data-key="ENTER">ENTER</button>';
+    out += '</div>';
+  }
+  return out + '</div>';
+}
+
+function wordBarHtml() {
+  var max = typeof CONFIG !== 'undefined' ? CONFIG.maxWord : 7;
+  var shake = Game.shake !== lastShakeSeen;
+  lastShakeSeen = Game.shake;
+  var out = '<div id="word-bar"' + (shake ? ' class="shake"' : '') + '>';
+  for (var i = 0; i < max; i++) {
+    var ch = Game.current && Game.current[i] ? Game.current[i] : '';
+    out += '<span class="word-slot' + (ch ? ' filled' : '') + '">' + esc(ch) + '</span>';
+  }
+  return out + '</div>';
 }
 
 function coverHtml() {
-  const stubs = ['btn-next', 'btn-again', 'end-screen', 'final-score', 'end-title'];
-  if (!Game.showHowto) stubs.push('howto-panel');
+  var present = ['cover-screen', 'btn-start', 'btn-cover-help'];
   return '<div id="cover-screen">' +
     '<h1>ROT</h1>' +
     '<p class="tagline">Every letter rots. Use it before it dies.</p>' +
     demoHandHtml() +
-    '<p class="best-line">Best score: <span id="cover-best">' + Game.best + '</span></p>' +
-    '<button id="btn-start" class="btn big" type="button">START</button>' +
-    '<button id="btn-cover-help" class="btn ghost" type="button">HOW TO PLAY</button>' +
+    '<p class="best-line">Best score: ' + Game.best + '</p>' +
+    '<button type="button" id="btn-start" class="btn big">START</button>' +
+    '<button type="button" id="btn-cover-help" class="btn ghost">HOW TO PLAY</button>' +
     '</div>' +
-    (Game.showHowto ? '<div id="howto-overlay"><div id="howto-panel">' + howtoInnerHtml() + '<button id="btn-help-close" class="btn" type="button">CLOSE</button></div></div>' : '') +
-    hiddenStubs(PLAY_IDS.concat(stubs));
+    howtoOverlayHtml() + hiddenStubs(present);
 }
 
-function endHtml() {
-  const win = Game.screen === 'win';
-  const title = win ? 'YOU WIN' : 'GAME OVER';
-  const sub = win ? 'The garden is saved!' : 'Out of turns - the garden rotted.';
-  const fcNote = Game.lastFinalCallExtra > 0 ? ' incl. FINAL CALL \u00d72, +' + Game.lastFinalCallExtra : '';
-  const levelsCleared = win ? 5 : Game.level;
-  return '<div id="end-screen">' +
-    '<h2 id="end-title">' + title + '</h2>' +
-    '<p class="end-sub">' + sub + fcNote + '</p>' +
-    '<p class="end-line">Final score: <span id="final-score">' + Game.score + '</span></p>' +
-    '<p class="end-line">Levels cleared: ' + levelsCleared + ' / 5</p>' +
-    '<p class="end-line">Best score: ' + Game.best + '</p>' +
-    '<div class="run-summary">' +
-    '<p class="end-line">Letters rotted: ' + Game.rottedTotal + '</p>' +
-    '<p class="end-line">Best streak: x' + Game.bestStreak + '</p>' +
-    '</div>' +
-    '<button id="btn-again" class="btn big" type="button">PLAY AGAIN</button>' +
-    '</div>' +
-    hiddenStubs(PLAY_IDS.concat(['btn-next', 'btn-start', 'howto-panel', 'cover-screen']));
+function playHtml() {
+  var hand = '';
+  for (var i = 0; i < Game.hand.length; i++) hand += tileHtml(Game.hand[i]);
+  var lastWord = '';
+  if (Game.lastScore) {
+    lastWord = 'Last word: ' + esc(Game.lastScore.word) + ' +' + Game.lastScore.total;
+    if (Game.lastScore.saves) lastWord += ' &mdash; Saved ' + Game.lastScore.saves + ' dying tile(s)!';
+  }
+  var fcLabel = 'FINAL CALL' + (Game.finalCallUsed ? ' (USED)' : '');
+  var fcCls = 'btn' + (Game.finalCallArmed ? ' armed' : '');
+  var present = ['hud-score', 'hud-level', 'hud-target', 'target-bar', 'hud-turns',
+    'hud-streak', 'compost-meter', 'hand', 'word-bar', 'feedback-line', 'message-line',
+    'keyboard', 'btn-submit', 'btn-pass', 'btn-finalcall', 'btn-help'];
+  return '<div id="play-screen">' +
+    hudHtml() +
+    '<p id="howto-hint">Click tiles or type to build your word &mdash; form 3&ndash;7 letters before they rot away</p>' +
+    '<div id="hand">' + hand + '</div>' +
+    '<p id="rot-legend">Number = turns left before the tile rots. Red = dies next turn.' +
+    ' <button type="button" id="btn-help" title="How to play">?</button></p>' +
+    wordBarHtml() +
+    '<div id="last-word-line">' + lastWord + '</div>' +
+    '<div id="feedback-line"></div>' +
+    '<div id="message-line">' + esc(Game.message || '') + '</div>' +
+    keyboardHtml() +
+    '<div class="actions">' +
+    '<button type="button" id="btn-submit" class="btn btn-primary">SUBMIT</button>' +
+    '<button type="button" id="btn-pass" class="btn">PASS</button>' +
+    '<button type="button" id="btn-finalcall" class="' + fcCls + '">' + fcLabel + '</button>' +
+    '</div></div>' +
+    howtoOverlayHtml() + hiddenStubs(present);
 }
 
 function levelEndHtml() {
+  var next = levelTarget(Game.level + 1);
+  var present = ['end-screen', 'end-title', 'btn-next'];
   return '<div id="end-screen">' +
     '<h2 id="end-title">LEVEL ' + (Game.level + 1) + ' COMPLETE</h2>' +
-    '<p class="end-sub">' + esc(Game.message) + '</p>' +
-    '<p class="end-line">Level ' + (Game.level + 2) + ' target: ' + CONFIG.levelTargets[Game.level + 1] + ' points in 10 turns (fresh score)</p>' +
-    '<button id="btn-next" class="btn big" type="button">NEXT LEVEL</button>' +
+    '<p class="level-end-sub">Target reached! Well played.</p>' +
+    '<p class="level-end-next">Next level target: ' + next + '</p>' +
+    '<button type="button" id="btn-next" class="btn btn-primary">NEXT LEVEL</button>' +
     '</div>' +
-    hiddenStubs(PLAY_IDS.concat(['btn-start', 'howto-panel', 'cover-screen', 'final-score', 'btn-again']));
+    howtoOverlayHtml() + hiddenStubs(present);
+}
+
+function endHtml() {
+  var won = Game.screen === 'win';
+  var title = won ? 'YOU WIN' : 'GAME OVER';
+  var sub = won ? 'The garden is saved!' : 'Out of turns - the garden rotted.';
+  var cleared = won ? 5 : Game.level;
+  var present = ['end-screen', 'end-title', 'final-score', 'btn-again'];
+  return '<div id="end-screen">' +
+    '<h2 id="end-title">' + title + '</h2>' +
+    '<p class="end-sub">' + sub + '</p>' +
+    '<p class="end-line">Final score: <span id="final-score">' + Game.score + '</span></p>' +
+    '<p class="end-line">Levels cleared: ' + cleared + '/5</p>' +
+    '<p class="end-line">Best score: ' + Game.best + '</p>' +
+    '<div class="run-summary">' +
+    '<p class="end-line">Letters rotted: ' + (Game.rottedTotal || 0) + '</p>' +
+    '<p class="end-line">Best streak: x' + (Game.bestStreak || 0) + '</p>' +
+    '</div>' +
+    '<button type="button" id="btn-again" class="btn btn-primary">PLAY AGAIN</button>' +
+    '</div>' +
+    howtoOverlayHtml() + hiddenStubs(present);
 }
 
 function render() {
-  const app = document.getElementById('app');
+  var app = document.getElementById('app');
   if (!app) return;
-  if (Game.screen === 'cover') { app.innerHTML = coverHtml(); return; }
-  if (Game.screen === 'gameOver' || Game.screen === 'win') { app.innerHTML = endHtml(); return; }
-  if (Game.screen === 'levelEnd') { app.innerHTML = levelEndHtml(); return; }
-  const shake = Game.shake !== lastShakeSeen;
-  lastShakeSeen = Game.shake;
-  let handHtml = '';
-  for (let i = 0; i < Game.hand.length; i++) handHtml += tileHtml(Game.hand[i]);
-  const fc = Game.finalCallArmed ? ' armed' : '';
-  const lastWord = (Game.current === '' && Game.lastScore)
-    ? 'Last word: ' + esc(Game.lastScore.word) + ' +' + Game.lastScore.total
-    : '';
-  const stubIds = ['end-screen', 'final-score', 'end-title', 'cover-screen', 'feedback-line'];
-  if (!Game.showHowto) stubIds.push('howto-panel');
-  app.innerHTML =
-    hudHtml() +
-    '<div id="howto-hint">Click tiles or type to build your word \u2014 form 3\u20137 letters before they rot away</div>' +
-    '<div id="hand">' + handHtml + '</div>' +
-    '<div id="rot-legend">Number = turns left before the tile rots. Red = dies next turn. <button id="btn-help" type="button" title="How to play">?</button></div>' +
-    wordBarHtml(shake) +
-    '<div id="last-word-line">' + lastWord + '</div>' +
-    '<div id="message-line">' + esc(Game.message || '') + '</div>' +
-    '<div id="keyboard">' + keyboardHtml() + '</div>' +
-    '<div class="actions">' +
-    '<button id="btn-submit" class="btn" type="button">SUBMIT</button>' +
-    '<button id="btn-pass" class="btn" type="button">PASS</button>' +
-    '<button id="btn-finalcall" class="btn' + fc + '" type="button">FINAL CALL' + (Game.finalCallUsed ? ' (USED)' : '') + '</button>' +
-    '<button id="btn-again" class="btn" type="button" hidden>PLAY AGAIN</button>' +
-    '<button id="btn-next" class="btn" type="button" hidden>NEXT LEVEL</button>' +
-    '<button id="btn-start" class="btn" type="button" hidden>START</button>' +
-    '</div>' +
-    (Game.showHowto ? '<div id="howto-overlay"><div id="howto-panel">' + howtoInnerHtml() + '<button id="btn-help-close" class="btn" type="button">CLOSE</button></div></div>' : '') +
-    hiddenStubs(stubIds);
+  if (typeof Game === 'undefined') return;
+  if (Game.screen === 'cover') app.innerHTML = coverHtml();
+  else if (Game.screen === 'play') app.innerHTML = playHtml();
+  else if (Game.screen === 'levelEnd') app.innerHTML = levelEndHtml();
+  else if (Game.screen === 'gameOver' || Game.screen === 'win') app.innerHTML = endHtml();
+  else app.innerHTML = coverHtml();
 }
