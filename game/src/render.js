@@ -12,11 +12,16 @@ function esc(s) {
 
 function hiddenStubs(ids) {
   let h = '<div hidden aria-hidden="true">';
-  for (let i = 0; i < ids.length; i++) h += '<span id="' + ids[i] + '"></span>';
+  const seen = {};
+  for (let i = 0; i < ids.length; i++) {
+    if (seen[ids[i]]) continue;
+    seen[ids[i]] = true;
+    h += '<span id="' + ids[i] + '"></span>';
+  }
   return h + '</div>';
 }
 
-const PLAY_IDS = ['hud-score', 'hud-level', 'hud-target', 'target-bar', 'hud-turns', 'hud-streak', 'compost-meter', 'hand', 'word-bar', 'feedback-line', 'message-line', 'keyboard', 'btn-submit', 'btn-pass'];
+const PLAY_IDS = ['hud-score', 'hud-level', 'hud-target', 'target-bar', 'hud-turns', 'hud-streak', 'compost-meter', 'hand', 'word-bar', 'feedback-line', 'message-line', 'keyboard', 'btn-submit', 'btn-pass', 'btn-finalcall'];
 
 function tileClass(t) {
   const cls = ['tile', 'rot' + Math.max(0, Math.min(3, t.rot))];
@@ -83,20 +88,34 @@ function wordBarHtml(shake) {
   return '<div id="word-bar"' + (shake ? ' class="shake"' : '') + '>' + slots + '</div>';
 }
 
+function howtoInnerHtml() {
+  return '<h2>HOW TO PLAY</h2>' +
+    '<p><strong>The twist:</strong> every letter in your hand has a rot timer (3, 2, 1). Each turn the letters age; a letter at 0 rots away forever.</p>' +
+    '<p><strong>Play:</strong> form a word of 3-7 letters from your hand (click tiles or type) and press SUBMIT, or PASS to skip a turn.</p>' +
+    '<p><strong>Scoring:</strong> letter values like Scrabble, times a length bonus (longer words pay more). Using a dying letter (rot 1 or less) saves it: +5 each. Streaks pay +10.</p>' +
+    '<p><strong>Compost:</strong> every rotted letter feeds the compost meter. At 5 compost, your next fresh tile is a WILDCARD. The WILDCARD tile (?) stands for any letter.</p>' +
+    '<p><strong>Levels:</strong> 5 levels, 10 turns each. Reach the target score to advance. Beat level 5 to win.</p>' +
+    '<p><strong>Controls:</strong> type letters, Enter to submit, Backspace to delete, click tiles, or use the on-screen keyboard.</p>' +
+    '<p><strong>Final Call:</strong> once per run, arm FINAL CALL before a word: double the round points if the word scores, or the round ends at 0 if it fails.</p>';
+}
+
+function demoHandHtml() {
+  return '<div id="demo-hand">' +
+    '<span class="tile rot1"><span class="tile-letter">R</span><span class="rot-badge">1</span></span>' +
+    '<span class="tile rot2"><span class="tile-letter">O</span><span class="rot-badge">2</span></span>' +
+    '<span class="tile rot3"><span class="tile-letter">T</span><span class="rot-badge">3</span></span>' +
+    '<span class="tile rot1"><span class="tile-letter">E</span><span class="rot-badge">1</span></span>' +
+    '</div>' +
+    '<p class="demo-caption">Each letter rots \u2014 the number is its turns left.</p>';
+}
+
 function coverHtml() {
   return '<div id="cover-screen">' +
     '<h1>ROT</h1>' +
     '<p class="tagline">Every letter rots. Use it before it dies.</p>' +
-    '<div id="howto-panel">' +
-    '<h2>HOW TO PLAY</h2>' +
-    '<p><strong>The twist:</strong> every letter in your hand has a rot timer (3, 2, 1). Each turn the letters age; a letter at 0 rots away forever.</p>' +
-    '<p><strong>Play:</strong> form a word of 3-7 letters from your hand (click tiles or type) and press SUBMIT, or PASS to skip a turn.</p>' +
-    '<p><strong>Scoring:</strong> letter values like Scrabble, times a length bonus (longer words pay more). Using a dying letter (rot 1 or less) saves it: +5 each. Streaks pay +10.</p>' +
-    '<p><strong>Compost:</strong> every rotted letter feeds the compost meter. At 5 compost, your next fresh tile is a WILDCARD (?) that stands for any letter.</p>' +
-    '<p><strong>Levels:</strong> 5 levels, 10 turns each. Reach the target score to advance. Beat level 5 to win.</p>' +
-    '<p><strong>Controls:</strong> type letters, Enter to submit, Backspace to delete, click tiles, or use the on-screen keyboard.</p>' +
-    '<p><strong>Final Call:</strong> once per run, arm FINAL CALL before a word: double the round points if the word scores, or the round ends at 0 if it fails.</p>' +
-    '</div>' +
+    '<p class="garden-line">Save the garden \u2014 use every letter before it rots.</p>' +
+    demoHandHtml() +
+    '<div id="howto-panel">' + howtoInnerHtml() + '</div>' +
     '<p class="best-line">Best score: <span id="cover-best">' + Game.best + '</span></p>' +
     '<button id="btn-start" class="btn big" type="button">START</button>' +
     '</div>' +
@@ -107,10 +126,11 @@ function endHtml() {
   const win = Game.screen === 'win';
   const title = win ? 'YOU WIN' : 'GAME OVER';
   const sub = win ? 'The garden is saved!' : 'Out of turns - the garden rotted.';
+  const fcNote = Game.lastFinalCallExtra > 0 ? ' incl. FINAL CALL \u00d72, +' + Game.lastFinalCallExtra : '';
   const levelsCleared = win ? 5 : Game.level;
   return '<div id="end-screen">' +
     '<h2 id="end-title">' + title + '</h2>' +
-    '<p class="end-sub">' + sub + '</p>' +
+    '<p class="end-sub">' + sub + fcNote + '</p>' +
     '<p class="end-line">Final score: <span id="final-score">' + Game.score + '</span></p>' +
     '<p class="end-line">Levels cleared: ' + levelsCleared + ' / 5</p>' +
     '<p class="end-line">Best score: ' + Game.best + '</p>' +
@@ -122,12 +142,11 @@ function endHtml() {
 function levelEndHtml() {
   return '<div id="end-screen">' +
     '<h2 id="end-title">LEVEL ' + (Game.level + 1) + ' COMPLETE</h2>' +
-    '<p class="end-sub">Target reached. Score so far: ' + Game.score + '.</p>' +
-    '<p class="end-line">Next target: ' + CONFIG.levelTargets[Game.level + 1] + '</p>' +
+    '<p class="end-sub">' + esc(Game.message) + '</p>' +
+    '<p class="end-line">Level ' + (Game.level + 2) + ' target: ' + CONFIG.levelTargets[Game.level + 1] + ' points in 10 turns (fresh score)</p>' +
     '<button id="btn-next" class="btn big" type="button">NEXT LEVEL</button>' +
-    '<button id="btn-again" class="btn" type="button">PLAY AGAIN</button>' +
     '</div>' +
-    hiddenStubs(PLAY_IDS.concat(['btn-submit', 'btn-pass', 'btn-start', 'howto-panel', 'cover-screen', 'final-score']));
+    hiddenStubs(PLAY_IDS.concat(['btn-start', 'howto-panel', 'cover-screen', 'final-score', 'btn-again']));
 }
 
 function render() {
@@ -140,16 +159,18 @@ function render() {
   lastShakeSeen = Game.shake;
   let handHtml = '';
   for (let i = 0; i < Game.hand.length; i++) handHtml += tileHtml(Game.hand[i]);
-  const feedback = Game.lastScore
-    ? '+' + Game.lastScore.total + '  ' + esc(Game.lastScore.word) +
-      (Game.lastScore.saves > 0 ? '  -  Saved ' + Game.lastScore.saves + ' dying tile' + (Game.lastScore.saves > 1 ? 's' : '') + '! +' + (Game.lastScore.saves * CONFIG.saveBonus) : '')
-    : '';
   const fc = Game.finalCallArmed ? ' armed' : '';
+  const lastWord = (Game.current === '' && Game.lastScore)
+    ? 'Last word: ' + esc(Game.lastScore.word) + ' +' + Game.lastScore.total
+    : '';
+  const stubIds = ['end-screen', 'final-score', 'end-title', 'cover-screen', 'feedback-line'];
+  if (!Game.showHowto) stubIds.push('howto-panel');
   app.innerHTML =
     hudHtml() +
     '<div id="hand">' + handHtml + '</div>' +
+    '<div id="rot-legend">Number = turns left before the tile rots. Red = dies next turn. <button id="btn-help" type="button" title="How to play">?</button></div>' +
     wordBarHtml(shake) +
-    '<div id="feedback-line">' + esc(feedback) + '</div>' +
+    '<div id="last-word-line">' + lastWord + '</div>' +
     '<div id="message-line">' + esc(Game.message || '') + '</div>' +
     '<div id="keyboard">' + keyboardHtml() + '</div>' +
     '<div class="actions">' +
@@ -160,5 +181,6 @@ function render() {
     '<button id="btn-next" class="btn" type="button" hidden>NEXT LEVEL</button>' +
     '<button id="btn-start" class="btn" type="button" hidden>START</button>' +
     '</div>' +
-    hiddenStubs(['end-screen', 'final-score', 'end-title', 'howto-panel', 'cover-screen']);
+    (Game.showHowto ? '<div id="howto-overlay"><div id="howto-panel">' + howtoInnerHtml() + '<button id="btn-help-close" class="btn" type="button">CLOSE</button></div></div>' : '') +
+    hiddenStubs(stubIds);
 }

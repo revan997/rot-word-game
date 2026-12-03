@@ -12,6 +12,7 @@ function handleKey(key) {
 document.addEventListener('keydown', function (e) {
   if (!window.ROT || !window.Game) return;
   if (Game.screen !== 'play') return;
+  if (e.key === 'Escape' && Game.showHowto) { e.preventDefault(); window.ROT.setHowto(false); render(); return; }
   if (e.key === 'Enter') { e.preventDefault(); window.ROT.submitWord(); render(); return; }
   if (e.key === 'Backspace') { e.preventDefault(); window.ROT.removeLastLetter(); render(); return; }
   if (/^[a-zA-Z]$/.test(e.key)) { window.ROT.typeLetter(e.key.toLowerCase()); render(); return; }
@@ -37,6 +38,8 @@ document.addEventListener('click', function (e) {
   else if (id === 'btn-next') { window.ROT.nextLevel(); render(); }
   else if (id === 'btn-again') { window.ROT.playAgain(); render(); }
   else if (id === 'btn-finalcall') { window.ROT.toggleFinalCall(); render(); }
+  else if (id === 'btn-help') { window.ROT.setHowto(true); render(); }
+  else if (id === 'btn-help-close') { window.ROT.setHowto(false); render(); }
 });
 
 // First paint is done by shots.js after boot (Game exists by then).

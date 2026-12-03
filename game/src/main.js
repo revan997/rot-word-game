@@ -25,6 +25,8 @@ const Game = {
   usedTileIds: [],
   lastRotted: [],
   lastScore: null,
+  lastFinalCallExtra: 0,
+  showHowto: false,
   message: '',
   levelScore: 0,
   finalCallArmed: false,
@@ -79,12 +81,13 @@ function ageStep() {
 // True when the level target is reached; moves to levelEnd or win.
 function checkLevelEnd() {
   if (Game.levelScore < targetForLevel()) return false;
+  const fcNote = Game.lastFinalCallExtra > 0 ? ' incl. FINAL CALL \u00d72, +' + Game.lastFinalCallExtra : '';
   if (Game.level >= CONFIG.levelTargets.length - 1) {
     Game.screen = 'win';
-    Game.message = 'YOU WIN - the garden is saved! Final score ' + Game.score + '.';
+    Game.message = 'YOU WIN - the garden is saved! Final score ' + Game.score + '.' + fcNote;
   } else {
     Game.screen = 'levelEnd';
-    Game.message = 'Level complete! Target ' + targetForLevel() + ' reached.';
+    Game.message = 'Level complete! Target ' + targetForLevel() + ' reached.' + fcNote;
   }
   return true;
 }
@@ -103,6 +106,8 @@ function startRun() {
   Game.usedTileIds = [];
   Game.lastRotted = [];
   Game.lastScore = null;
+  Game.lastFinalCallExtra = 0;
+  Game.showHowto = false;
   Game.message = 'Form a word from your hand. Letters rot every turn - use them or lose them.';
   Game.levelScore = 0;
   Game.finalCallArmed = false;
@@ -158,6 +163,7 @@ function invalidSubmit(text) {
 
 function submitWord() {
   if (Game.screen !== 'play') return;
+  Game.lastFinalCallExtra = 0;
   let word = Game.current.toUpperCase();
   if (word.indexOf('?') !== -1) {
     if (word.split('?').length - 1 > 2) { invalidSubmit('Too many wildcards in one word.'); return; }
@@ -198,6 +204,7 @@ function submitWord() {
     Game.score += extra;
     Game.levelScore += extra;
     Game.lastScore.total = gained + extra;
+    Game.lastFinalCallExtra = extra;
     note += ' - FINAL CALL! Round points doubled (+' + extra + ')';
     Game.finalCallArmed = false;
     Game.finalCallUsed = true;
@@ -226,6 +233,7 @@ function submitWord() {
 
 function passTurn() {
   if (Game.screen !== 'play') return;
+  Game.lastFinalCallExtra = 0;
   Game.streak = 0;
   Game.current = '';
   Game.usedTileIds = [];
@@ -309,6 +317,11 @@ function toggleFinalCall() {
   refresh();
 }
 
+function setHowto(open) {
+  Game.showHowto = !!open;
+  refresh();
+}
+
 function nextLevel() {
   if (Game.screen !== 'levelEnd') return;
   Game.level += 1;
@@ -318,7 +331,9 @@ function nextLevel() {
   Game.usedTileIds = [];
   Game.lastRotted = [];
   Game.lastScore = null;
-  Game.message = 'Level ' + (Game.level + 1) + ' - target ' + targetForLevel() + '.';
+  Game.lastFinalCallExtra = 0;
+  Game.showHowto = false;
+  Game.message = 'Level ' + (Game.level + 1) + ' - target ' + targetForLevel() + ' in 10 turns (fresh score).';
   Game.hand = [];
   refillHand(Game.hand, bagState, Math.random, Game);
   Game.screen = 'play';
@@ -338,6 +353,8 @@ function playAgain() {
   Game.usedTileIds = [];
   Game.lastRotted = [];
   Game.lastScore = null;
+  Game.lastFinalCallExtra = 0;
+  Game.showHowto = false;
   Game.message = '';
   Game.levelScore = 0;
   Game.finalCallArmed = false;
@@ -421,7 +438,8 @@ if (typeof window !== 'undefined') {
     nextLevel: nextLevel,
     playAgain: playAgain,
     setShotState: setShotState,
-    toggleFinalCall: toggleFinalCall
+    toggleFinalCall: toggleFinalCall,
+    setHowto: setHowto
   };
   window.Game = Game;
 }
