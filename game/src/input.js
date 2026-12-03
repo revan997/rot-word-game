@@ -39,6 +39,7 @@ document.addEventListener('click', function (e) {
   else if (id === 'btn-again') { window.ROT.playAgain(); render(); }
   else if (id === 'btn-finalcall') { window.ROT.toggleFinalCall(); render(); }
   else if (id === 'btn-help') { window.ROT.setHowto(true); render(); }
+  else if (id === 'btn-cover-help') { window.ROT.setHowto(true); render(); }
   else if (id === 'btn-help-close') { window.ROT.setHowto(false); render(); }
 });
 

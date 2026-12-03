@@ -104,7 +104,9 @@ function reshuffleDeadHand() {
     if (anyWordFormable(Game.hand)) break;
   }
   if (!anyWordFormable(Game.hand)) return false;
-  Game.message = 'No word possible \u2014 fresh hand!';
+  // Append to the existing feedback (score note) instead of replacing it,
+  // so the "+N WORD - Saved..." breakdown of this turn is never lost.
+  Game.message = (Game.message ? Game.message + ' \u2014 ' : '') + 'No word possible, fresh hand!';
   return true;
 }
 
@@ -411,11 +413,15 @@ function setShotState(name) {
     Game.turnsLeft = 6;
     Game.streak = 2;
     Game.compost = 3;
-    Game.lastScore = { word: 'TEA', total: 24, saves: 1 };
-    Game.message = '+24 TEA - Saved 1 dying tile! +5';
+    // Last word PICK (+23) is NOT in the staged hand: its letters left the
+    // hand when played, so first-time viewers are not misled (fix round 3).
+    // The '?' WILDCARD (purple) shows the compost reward visually: it was
+    // drawn when compost hit 5, then 3 more letters rotted since.
+    Game.lastScore = { word: 'PICK', total: 23, saves: 1 };
+    Game.message = '+23 PICK - Saved 1 dying tile! +5';
     Game.hand = [
       newTile('R', 1), newTile('O', 2), newTile('T', 3),
-      newTile('A', 2), newTile('E', 1), newTile('S', 3), newTile('N', 2)
+      newTile('A', 2), newTile('U', 1), newTile('S', 3), newTile('?', 3)
     ];
     Game.usedTileIds = [Game.hand[0].id, Game.hand[1].id];
     Game.current = 'RO';

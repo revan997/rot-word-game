@@ -90,14 +90,10 @@ function wordBarHtml(shake) {
 
 function howtoInnerHtml() {
   return '<h2>HOW TO PLAY</h2>' +
-    '<p><strong>The twist:</strong> every letter in your hand has a rot timer (3, 2, 1). Each turn the letters age; a letter at 0 rots away forever.</p>' +
-    '<p><strong>Play:</strong> form a word of 3-7 letters from your hand (click tiles or type) and press SUBMIT, or PASS to skip a turn.</p>' +
-    '<p><strong>Stuck:</strong> no word in your hand? The hand reshuffles itself \u2014 free, no turn lost.</p>' +
-    '<p><strong>Scoring:</strong> letter values like Scrabble, times a length bonus (longer words pay more). Using a dying letter (rot 1 or less) saves it: +5 each. Streaks pay +10.</p>' +
-    '<p><strong>Compost:</strong> every rotted letter feeds the compost meter. At 5 compost, your next fresh tile is a WILDCARD. The WILDCARD tile (?) stands for any letter.</p>' +
-    '<p><strong>Levels:</strong> 5 levels, 10 turns each. Reach the target score to advance. Beat level 5 to win.</p>' +
-    '<p><strong>Controls:</strong> type letters, Enter to submit, Backspace to delete, click tiles, or use the on-screen keyboard.</p>' +
-    '<p><strong>Final Call:</strong> once per run, arm FINAL CALL before a word: double the round points if the word scores, or the round ends at 0 if it fails.</p>';
+    '<p><strong>The twist:</strong> every letter has a rot timer. Each turn the letters age; a letter at 0 rots away forever.</p>' +
+    '<p><strong>Play:</strong> form a 3\u20137 letter word from your hand (click tiles or type, Enter to submit) and press SUBMIT, or PASS to skip. A dying letter (rot 1 or less) in your word saves it: +5 each. No word in your hand? It reshuffles itself \u2014 free.</p>' +
+    '<p><strong>Compost:</strong> rotted letters fill the meter. At 5 compost your next fresh tile is a WILDCARD (?) that stands for any letter.</p>' +
+    '<p><strong>Levels:</strong> 5 levels, 10 turns each \u2014 reach the target to advance. Once per run, FINAL CALL doubles the round points, or ends the round at 0 if the word fails.</p>';
 }
 
 function demoHandHtml() {
@@ -111,16 +107,18 @@ function demoHandHtml() {
 }
 
 function coverHtml() {
+  const stubs = ['btn-next', 'btn-again', 'end-screen', 'final-score', 'end-title'];
+  if (!Game.showHowto) stubs.push('howto-panel');
   return '<div id="cover-screen">' +
     '<h1>ROT</h1>' +
     '<p class="tagline">Every letter rots. Use it before it dies.</p>' +
-    '<p class="garden-line">Save the garden \u2014 use every letter before it rots.</p>' +
     demoHandHtml() +
-    '<div id="howto-panel">' + howtoInnerHtml() + '</div>' +
     '<p class="best-line">Best score: <span id="cover-best">' + Game.best + '</span></p>' +
     '<button id="btn-start" class="btn big" type="button">START</button>' +
+    '<button id="btn-cover-help" class="btn ghost" type="button">HOW TO PLAY</button>' +
     '</div>' +
-    hiddenStubs(PLAY_IDS.concat(['btn-next', 'btn-again', 'end-screen', 'final-score', 'end-title']));
+    (Game.showHowto ? '<div id="howto-overlay"><div id="howto-panel">' + howtoInnerHtml() + '<button id="btn-help-close" class="btn" type="button">CLOSE</button></div></div>' : '') +
+    hiddenStubs(PLAY_IDS.concat(stubs));
 }
 
 function endHtml() {
@@ -168,8 +166,9 @@ function render() {
   if (!Game.showHowto) stubIds.push('howto-panel');
   app.innerHTML =
     hudHtml() +
+    '<div id="howto-hint">Click tiles or type to build your word \u2014 form 3\u20137 letters before they rot away</div>' +
     '<div id="hand">' + handHtml + '</div>' +
-    '<div id="rot-legend">Number = turns left before the tile rots. Red = dies next turn. No word possible? Fresh hand, free. <button id="btn-help" type="button" title="How to play">?</button></div>' +
+    '<div id="rot-legend">Number = turns left before the tile rots. Red = dies next turn. <button id="btn-help" type="button" title="How to play">?</button></div>' +
     wordBarHtml(shake) +
     '<div id="last-word-line">' + lastWord + '</div>' +
     '<div id="message-line">' + esc(Game.message || '') + '</div>' +
