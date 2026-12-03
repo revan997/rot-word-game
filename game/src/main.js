@@ -24,6 +24,8 @@ const Game = {
   current: '',
   usedTileIds: [],
   lastRotted: [],
+  rottedTotal: 0,      // letters rotted over the whole run (Game Over summary)
+  bestStreak: 0,       // best scoring streak over the whole run (Game Over summary)
   lastScore: null,
   lastFinalCallExtra: 0,
   showHowto: false,
@@ -70,6 +72,7 @@ function ageStep() {
     for (let i = 0; i < rotted.length; i++) rottedIds[rotted[i].id] = true;
     Game.hand = Game.hand.filter(function (t) { return !rottedIds[t.id]; });
     Game.compost += rotted.length;
+    Game.rottedTotal += rotted.length;
     Game.lastRotted = rotted.map(function (t) { return t.letter; });
     if (Game.compost >= CONFIG.compostMax) Game.wildcardPending = true;
   } else {
@@ -137,6 +140,8 @@ function startRun() {
   Game.current = '';
   Game.usedTileIds = [];
   Game.lastRotted = [];
+  Game.rottedTotal = 0;
+  Game.bestStreak = 0;
   Game.lastScore = null;
   Game.lastFinalCallExtra = 0;
   Game.showHowto = false;
@@ -222,6 +227,7 @@ function submitWord() {
   const used = formed.used;
   const result = scoreWord(word, used);
   Game.streak += 1;
+  if (Game.streak > Game.bestStreak) Game.bestStreak = Game.streak;
   let gained = result.total;
   let streakGain = 0;
   if (Game.streak >= 2) streakGain = CONFIG.streakBonus;
@@ -388,6 +394,8 @@ function playAgain() {
   Game.current = '';
   Game.usedTileIds = [];
   Game.lastRotted = [];
+  Game.rottedTotal = 0;
+  Game.bestStreak = 0;
   Game.lastScore = null;
   Game.lastFinalCallExtra = 0;
   Game.showHowto = false;
@@ -455,6 +463,8 @@ function setShotState(name) {
     Game.best = 486;
     saveBest();
     Game.turnsLeft = 0;
+    Game.rottedTotal = 14;
+    Game.bestStreak = 5;
     Game.current = '';
     Game.usedTileIds = [];
     Game.hand = [];

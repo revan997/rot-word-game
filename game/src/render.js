@@ -133,6 +133,10 @@ function endHtml() {
     '<p class="end-line">Final score: <span id="final-score">' + Game.score + '</span></p>' +
     '<p class="end-line">Levels cleared: ' + levelsCleared + ' / 5</p>' +
     '<p class="end-line">Best score: ' + Game.best + '</p>' +
+    '<div class="run-summary">' +
+    '<p class="end-line">Letters rotted: ' + Game.rottedTotal + '</p>' +
+    '<p class="end-line">Best streak: x' + Game.bestStreak + '</p>' +
+    '</div>' +
     '<button id="btn-again" class="btn big" type="button">PLAY AGAIN</button>' +
     '</div>' +
     hiddenStubs(PLAY_IDS.concat(['btn-next', 'btn-start', 'howto-panel', 'cover-screen']));
