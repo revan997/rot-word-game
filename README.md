@@ -14,11 +14,12 @@ ROT is a word game with per-letter time-based scarcity: every letter in your han
 - Form a word of 3-7 letters from your hand (click tiles or type) and press SUBMIT, or PASS to skip a turn.
 - Valid word: scores (Scrabble-like letter values x length bonus), used tiles leave, fresh tiles are drawn. End of turn: all remaining tiles rot -1; any tile at 0 rots away forever.
 - Invalid word: shake + message, turn NOT consumed.
+- Stuck: if no dictionary word can be formed from your hand, the whole hand is reshuffled automatically (7 fresh tiles, rot 3) — free, no turn lost.
 - SAVE bonus: using a tile with rot 1 or less gives +5 per tile.
 - Streak: +10 per consecutive scoring turn.
 - Compost: each rotted tile feeds the compost meter; at 5 compost the next fresh tile is a WILDCARD tile (?) that stands for any letter.
 - Final Call (once per run): arm it before a word - double the round points if the word scores, or the round ends at 0 if it fails.
-- Levels: 5 levels (targets 120, 180, 250, 340, 450), 10 turns each. Reach the target to advance; beat level 5 to win.
+- Levels: 5 levels (targets 120, 180, 230, 310, 420), 10 turns each. Reach the target to advance; beat level 5 to win.
 
 ## Controls
 

@@ -78,6 +78,36 @@ function ageStep() {
   return rotted;
 }
 
+
+// True when at least one dictionary word (3-7 letters) can be formed from
+// the hand, using the game's own WORDS + canForm (wildcard '?' fills any
+// missing letter). A hand with no formable word is a dead hand.
+function anyWordFormable(hand) {
+  if (!hand || hand.length < CONFIG.minWord) return false;
+  for (let i = 0; i < WORDS.length; i++) {
+    if (canForm(WORDS[i], hand).ok) return true;
+  }
+  return false;
+}
+
+// Dead-hand fix: after a refill, if no word can be formed from the hand,
+// replace the whole hand with 7 fresh tiles (rot 3) for free — no turn
+// consumed. Shows the single feedback line 'No word possible - fresh hand!'.
+function reshuffleDeadHand() {
+  if (Game.screen !== 'play') return false;
+  if (anyWordFormable(Game.hand)) return false;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    Game.hand = [];
+    Game.current = '';
+    Game.usedTileIds = [];
+    refillHand(Game.hand, bagState, Math.random, Game);
+    if (anyWordFormable(Game.hand)) break;
+  }
+  if (!anyWordFormable(Game.hand)) return false;
+  Game.message = 'No word possible \u2014 fresh hand!';
+  return true;
+}
+
 // True when the level target is reached; moves to levelEnd or win.
 function checkLevelEnd() {
   if (Game.levelScore < targetForLevel()) return false;
@@ -114,6 +144,7 @@ function startRun() {
   Game.finalCallUsed = false;
   Game.shake = 0;
   refillHand(Game.hand, bagState, Math.random, Game);
+  reshuffleDeadHand();
   refresh();
 }
 
@@ -228,6 +259,7 @@ function submitWord() {
       Game.message = note;
     }
   }
+  if (Game.screen === 'play') reshuffleDeadHand();
   refresh();
 }
 
@@ -251,6 +283,7 @@ function passTurn() {
       Game.message = 'Passed.';
     }
   }
+  if (Game.screen === 'play') reshuffleDeadHand();
   refresh();
 }
 
@@ -337,6 +370,7 @@ function nextLevel() {
   Game.hand = [];
   refillHand(Game.hand, bagState, Math.random, Game);
   Game.screen = 'play';
+  reshuffleDeadHand();
   refresh();
 }
 
@@ -439,7 +473,9 @@ if (typeof window !== 'undefined') {
     playAgain: playAgain,
     setShotState: setShotState,
     toggleFinalCall: toggleFinalCall,
-    setHowto: setHowto
+    setHowto: setHowto,
+    anyWordFormable: anyWordFormable,
+    reshuffleDeadHand: reshuffleDeadHand
   };
   window.Game = Game;
 }

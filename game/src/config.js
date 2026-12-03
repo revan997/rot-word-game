@@ -3,7 +3,7 @@ const CONFIG = {
   handSize: 7,
   rotStart: 3,
   turnsPerLevel: 10,
-  levelTargets: [120, 180, 250, 340, 450],
+  levelTargets: [120, 180, 230, 310, 420],
   minWord: 3,
   maxWord: 7,
   compostMax: 5,
