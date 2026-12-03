@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ROT — Every letter rots. Use it before it dies.</title>
+<link rel="stylesheet" href="src/style.css">
+<script src="src/config.js" defer></script>
+<script src="src/words3.js" defer></script>
+<script src="src/words5.js" defer></script>
+<script src="src/words67.js" defer></script>
+<script src="src/words.js" defer></script>
+<script src="src/rot.js" defer></script>
+<script src="src/render.js" defer></script>
+<script src="src/input.js" defer></script>
+<script src="src/main.js" defer></script>
+<script src="src/shots.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <div id="cover-screen">
+    <h1>ROT</h1>
+    <p class="tagline">Every letter rots. Use it before it dies.</p>
+    <div id="howto-panel">
+      <h2>HOW TO PLAY</h2>
+      <p><strong>The twist:</strong> every letter in your hand has a rot timer (3, 2, 1). Each turn the letters age; a letter at 0 rots away forever.</p>
+      <p><strong>Play:</strong> form a word of 3-7 letters from your hand (click tiles or type) and press SUBMIT, or PASS to skip a turn.</p>
+      <p><strong>Scoring:</strong> letter values like Scrabble, times a length bonus (longer words pay more). Using a dying letter (rot 1 or less) saves it: +5 each. Streaks pay +10.</p>
+      <p><strong>Compost:</strong> every rotted letter feeds the compost meter. At 5 compost, your next fresh tile is a WILDCARD (?) that stands for any letter.</p>
+      <p><strong>Levels:</strong> 5 levels, 10 turns each. Reach the target score to advance. Beat level 5 to win.</p>
+      <p><strong>Controls:</strong> type letters, Enter to submit, Backspace to delete, click tiles, or use the on-screen keyboard.</p>
+    </div>
+    <p class="best-line">Best score: <span id="cover-best">0</span></p>
+    <button id="btn-start" class="btn big">START</button>
+  </div>
+  <div id="hud">
+    <div class="hud-row"><span class="hud-label">SCORE</span><span id="hud-score">0</span></div>
+    <div class="hud-row"><span class="hud-label">LEVEL</span><span id="hud-level">1/5</span></div>
+    <div class="hud-row"><span class="hud-label">TARGET</span><span id="hud-target">120</span></div>
+    <div id="target-bar"><div id="target-fill"></div></div>
+    <div class="hud-row"><span class="hud-label">TURNS</span><span id="hud-turns"></span></div>
+    <div class="hud-row"><span class="hud-label">STREAK</span><span id="hud-streak">0</span></div>
+    <div class="hud-row"><span class="hud-label">COMPOST</span><span id="compost-meter"></span></div>
+  </div>
+  <div id="hand"></div>
+  <div id="word-bar"></div>
+  <div id="feedback-line"></div>
+  <div id="message-line"></div>
+  <div id="keyboard"></div>
+  <div class="actions">
+    <button id="btn-submit" class="btn">SUBMIT</button>
+    <button id="btn-pass" class="btn">PASS</button>
+    <button id="btn-next" class="btn" hidden>NEXT LEVEL</button>
+    <button id="btn-again" class="btn" hidden>PLAY AGAIN</button>
+  </div>
+  <div id="end-screen" hidden>
+    <h2 id="end-title">GAME OVER</h2>
+    <p>Final score: <span id="final-score">0</span></p>
+  </div>
+</div>
+</body>
+</html>
